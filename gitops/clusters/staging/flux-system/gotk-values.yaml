@@ -1,0 +1,58 @@
+# FluxCD configuration for AKS Staging Cluster
+# This file is referenced by the gitops Terraform module
+
+global:
+  env: staging
+
+prometheus:
+  enabled: true
+
+rpsc: {}
+rs:
+
+image:
+  repository: fluxcd/flux
+  tag: "2.2.0"
+
+helm-controller:
+  replicas: 1
+
+source-controller:
+  replicas: 1
+
+notification-controller:
+  replicas: 1
+
+kustomize-controller:
+  replicas: 1
+
+syncTimeout: 5m
+registry:
+  timeout: 5m
+
+serviceAccount:
+  create: true
+  name: flux-system
+
+prometheus:
+  serviceMonitor:
+    enabled: true
+    interval: 1m
+
+rbac:
+  clusterRole:
+    create: true
+  clusterRoleBinding:
+    create: true
+
+logLevel: info
+logFormat: json
+
+admission:
+  enabled: false
+
+controllers:
+  git: {}
+  helm: {}
+  notification: {}
+  kustomize: {}

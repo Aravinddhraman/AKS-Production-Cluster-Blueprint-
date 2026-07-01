@@ -20,38 +20,46 @@ provider "azurerm" {
 # ─────────────────────────────────────────────────────────────────
 
 resource "azurerm_kubernetes_cluster" "main" {
-  name                = var.cluster_name
+  name                = var.name_prefix
   location            = var.location
   resource_group_name = var.resource_group_name
   dns_prefix          = var.dns_prefix
   kubernetes_version  = var.kubernetes_version
 
   # Private cluster
-  private_cluster_enabled            = true
+  private_cluster_enabled            = var.private_cluster_enabled
   private_cluster_public_fqdn_enabled = false
   private_cluster_private_fqdn_enabled = true
 
-  # Optional: restrict API server access to specific IPs (e.g. jumpbox)
-  # api_server_authorized_ip_ranges = var.allowed_api_ip_ranges
+  # API server access control
+  dynamic "api_server_authorized_ip_ranges" {
+    for_each = length(var.allowed_api_ip_ranges) > 0 ? [1] : []
+    content {
+      ip_ranges = var.allowed_api_ip_ranges
+    }
+  }
 
   # Default node pool (system)
   default_node_pool {
-    name                = "system"
-    vm_size             = var.system_node_vm_size
-    vnet_subnet_id      = var.system_subnet_id
-    pod_subnet_id       = var.workload_subnet_id
-    # availability_zones = var.system_node_availability_zones
+    name                = var.default_node_pool_name
+    vm_size             = var.default_node_pool_vm_size
+    vnet_subnet_id      = var.subnet_ids["system"]
+    pod_subnet_id       = var.subnet_ids["workload"]
+    availability_zones  = var.default_node_pool_availability_zones
     enable_host_encryption = true
     enable_node_public_ip  = false
     os_sku                = "Ubuntu"
-    max_pods              = 250
+    max_pods              = var.default_node_pool_max_pods
 
-    enable_auto_scaling = true
-    min_count           = var.system_node_min_count
-    max_count           = var.system_node_max_count
+    os_disk_type = var.default_node_pool_os_disk_type
+    os_disk_size_gb = var.default_node_pool_os_disk_size_gb
+
+    enable_auto_scaling = var.default_node_pool_enable_auto_scaling
+    min_count           = var.default_node_pool_min_count
+    max_count           = var.default_node_pool_max_count
 
     node_labels = {
-      "agentpool" = "system"
+      "agentpool" = var.default_node_pool_name
     }
     node_taints = [
       "CriticalAddonsOnly=true:NoSchedule"
@@ -60,8 +68,8 @@ resource "azurerm_kubernetes_cluster" "main" {
 
   # Network profile — Azure CNI with Calico
   network_profile {
-    network_plugin    = "azure"
-    network_policy    = "calico"
+    network_plugin    = var.network_plugin
+    network_policy    = var.network_policy
     dns_service_ip    = var.dns_service_ip
     docker_bridge_cidr = var.docker_bridge_cidr
     service_cidr      = var.service_cidr
@@ -70,8 +78,8 @@ resource "azurerm_kubernetes_cluster" "main" {
   }
 
   # OIDC issuer for Workload Identity
-  oidc_issuer_enabled       = true
-  workload_identity_enabled = true
+  oidc_issuer_enabled       = var.oidc_issuer_enabled
+  workload_identity_enabled = var.workload_identity_enabled
 
   # RBAC
   role_based_access_control_enabled = true
@@ -84,10 +92,17 @@ resource "azurerm_kubernetes_cluster" "main" {
   # Azure Policy
   azure_policy_enabled = var.enable_azure_policy
 
-  # Identity
+  # Identity: System-assigned always; User-assigned optionally
   identity {
-    type         = "SystemAssigned, UserAssigned"
-    identity_ids = [var.workload_identity_id]
+    type = "SystemAssigned"
+  }
+
+  dynamic "identity" {
+    for_each = var.workload_identity_id != "" ? [1] : []
+    content {
+      type = "UserAssigned"
+      user_assigned_identity_id = var.workload_identity_id
+    }
   }
 
   # Addons
@@ -102,6 +117,14 @@ resource "azurerm_kubernetes_cluster" "main" {
     }
   }
 
+  # Optional: Log Analytics workspace for monitoring
+  dynamic "oms_agent" {
+    for_each = var.log_analytics_workspace_id != "" ? [1] : []
+    content {
+      log_analytics_workspace_id = var.log_analytics_workspace_id
+    }
+  }
+
   tags = var.tags
 }
 
@@ -110,22 +133,25 @@ resource "azurerm_kubernetes_cluster" "main" {
 # ─────────────────────────────────────────────────────────────────
 
 resource "azurerm_kubernetes_cluster_node_pool" "user" {
-  name                  = "user"
+  name                  = var.user_node_pool_name
   kubernetes_cluster_id = azurerm_kubernetes_cluster.main.id
-  vm_size               = var.user_node_vm_size
-  vnet_subnet_id        = var.workload_subnet_id
-  # availability_zones   = var.user_node_availability_zones
+  vm_size               = var.user_node_pool_vm_size
+  vnet_subnet_id        = var.subnet_ids["workload"]
+  availability_zones    = var.user_node_pool_availability_zones
   mode                  = "User"
 
   os_sku               = "Ubuntu"
-  max_pods             = 250
+  max_pods             = var.user_node_pool_max_pods
 
-  enable_auto_scaling = true
-  min_count           = var.user_node_min_count
-  max_count           = var.user_node_max_count
+  os_disk_type = var.user_node_pool_os_disk_type
+  os_disk_size_gb = var.user_node_pool_os_disk_size_gb
+
+  enable_auto_scaling = var.user_node_pool_enable_auto_scaling
+  min_count           = var.user_node_pool_min_count
+  max_count           = var.user_node_pool_max_count
 
   node_labels = {
-    "agentpool" = "user"
+    "agentpool" = var.user_node_pool_name
   }
   node_taints = []  # No taints; workloads schedule here
 
@@ -137,186 +163,40 @@ resource "azurerm_kubernetes_cluster_node_pool" "user" {
 # ─────────────────────────────────────────────────────────────────
 
 resource "azurerm_kubernetes_cluster_node_pool" "spot" {
+  count                  = var.spot_node_pool_enabled ? 1 : 0
   name                  = "spot"
   kubernetes_cluster_id = azurerm_kubernetes_cluster.main.id
-  vm_size               = var.spot_node_vm_size
-  vnet_subnet_id        = var.workload_subnet_id
-  # availability_zones   = var.spot_node_availability_zones
+  vm_size               = var.spot_node_pool_vm_size
+  vnet_subnet_id        = var.subnet_ids["workload"]
+  availability_zones    = var.spot_node_pool_availability_zones
   mode                  = "User"
 
   os_sku               = "Ubuntu"
-  max_pods             = 250
+  max_pods             = var.spot_node_pool_max_pods
 
-  enable_auto_scaling = true
-  min_count           = var.spot_node_min_count
-  max_count           = var.spot_node_max_count
+  os_disk_type = var.spot_node_pool_os_disk_type
+  os_disk_size_gb = var.spot_node_pool_os_disk_size_gb
+
+  enable_auto_scaling = var.spot_node_pool_enable_auto_scaling
+  min_count           = var.spot_node_pool_min_count
+  max_count           = var.spot_node_pool_max_count
 
   # Spot-specific settings
-  priority         = "Spot"
-  eviction_policy  = "Delete"
+  priority         = var.spot_node_pool_priority
+  eviction_policy  = var.spot_node_pool_eviction_policy
   spot_max_price   = -1  # Pay up to regular price
 
   node_labels = {
     "agentpool"       = "spot"
-    "kubernetes.azure.com/scalesetpriority" = "spot"
+    "kubernetes.azure.com/scalesetpriority" = var.spot_node_pool_priority
   }
   node_taints = [
-    "kubernetes.azure.com/scalesetpriority=spot:NoSchedule"
+    "kubernetes.azure.com/scalesetpriority=${var.spot_node_pool_priority}:NoSchedule"
   ]
 
   tags = merge(var.tags, {
     "pool-type" = "spot"
   })
-}
-
-# ─────────────────────────────────────────────────────────────────
-# Variables
-# ─────────────────────────────────────────────────────────────────
-
-variable "cluster_name" {
-  type        = string
-  description = "AKS cluster name"
-}
-
-variable "location" {
-  type        = string
-  description = "Azure region"
-}
-
-variable "resource_group_name" {
-  type        = string
-  description = "Resource group name"
-}
-
-variable "dns_prefix" {
-  type        = string
-  description = "DNS prefix for the cluster"
-}
-
-variable "kubernetes_version" {
-  type        = string
-  description = "Kubernetes version"
-  default     = "1.30"
-}
-
-variable "system_subnet_id" {
-  type        = string
-  description = "System node pool subnet ID"
-}
-
-variable "workload_subnet_id" {
-  type        = string
-  description = "Workload node pool subnet ID"
-}
-
-variable "system_node_min_count" {
-  type        = number
-  description = "Minimum system node count"
-  default     = 3
-}
-
-variable "system_node_max_count" {
-  type        = number
-  description = "Maximum system node count"
-  default     = 5
-}
-
-variable "system_node_vm_size" {
-  type        = string
-  description = "System node VM size"
-  default     = "Standard_D4s_v5"
-}
-
-variable "user_node_min_count" {
-  type        = number
-  description = "Minimum user node count"
-  default     = 1
-}
-
-variable "user_node_max_count" {
-  type        = number
-  description = "Maximum user node count"
-  default     = 20
-}
-
-variable "user_node_vm_size" {
-  type        = string
-  description = "User node VM size"
-  default     = "Standard_D4s_v5"
-}
-
-variable "spot_node_min_count" {
-  type        = number
-  description = "Minimum spot node count"
-  default     = 0
-}
-
-variable "spot_node_max_count" {
-  type        = number
-  description = "Maximum spot node count"
-  default     = 50
-}
-
-variable "spot_node_vm_size" {
-  type        = string
-  description = "Spot node VM size"
-  default     = "Standard_D4s_v5"
-}
-
-variable "dns_service_ip" {
-  type        = string
-  description = "DNS service IP for the cluster"
-  default     = "10.0.0.10"
-}
-
-variable "docker_bridge_cidr" {
-  type        = string
-  description = "Docker bridge CIDR"
-  default     = "172.17.0.1/16"
-}
-
-variable "service_cidr" {
-  type        = string
-  description = "Kubernetes service CIDR"
-  default     = "10.240.0.0/16"
-}
-
-variable "aad_admin_group_ids" {
-  type        = list(string)
-  description = "Azure AD admin group IDs for cluster access"
-  default     = []
-}
-
-variable "enable_azure_policy" {
-  type        = bool
-  description = "Enable Azure Policy addon"
-  default     = true
-}
-
-variable "workload_identity_id" {
-  type        = string
-  description = "User-assigned managed identity ID for workload identity"
-}
-
-variable "key_vault_id" {
-  type        = string
-  description = "Key Vault ID for secrets provider CSI driver"
-  default     = ""
-}
-
-variable "allowed_api_ip_ranges" {
-  type        = list(string)
-  description = "Allowed IP ranges for API server access (empty = private only)"
-  default     = []
-}
-
-variable "tags" {
-  type    = map(string)
-  default = {
-    environment = "production"
-    managed_by  = "terraform"
-    project     = "aks-production-blueprint"
-  }
 }
 
 # ─────────────────────────────────────────────────────────────────
@@ -336,12 +216,7 @@ output "cluster_name" {
 output "kube_config" {
   value       = azurerm_kubernetes_cluster.main.kube_config_raw
   sensitive   = true
-  description = "Kubernetes config for accessing the cluster"
-}
-
-output "kube_config_host" {
-  value       = azurerm_kubernetes_cluster.main.kube_config[0].host
-  description = "Kubernetes API server host"
+  description = "Raw Kubernetes config"
 }
 
 output "kubelet_identity" {
@@ -351,7 +226,7 @@ output "kubelet_identity" {
 
 output "oidc_issuer_url" {
   value       = azurerm_kubernetes_cluster.main.oidc_issuer_url
-  description = "OIDC issuer URL for Workload Identity federation"
+  description = "OIDC issuer URL for Workload Identity"
 }
 
 output "private_fqdn" {
@@ -362,24 +237,49 @@ output "private_fqdn" {
 output "node_pools" {
   value = {
     system = {
-      name       = "system"
-      min_count  = var.system_node_min_count
-      max_count  = var.system_node_max_count
-      vm_size    = var.system_node_vm_size
+      name       = var.default_node_pool_name
+      min_count  = var.default_node_pool_min_count
+      max_count  = var.default_node_pool_max_count
+      vm_size    = var.default_node_pool_vm_size
+      availability_zones = var.default_node_pool_availability_zones
     }
     user = {
-      name       = "user"
-      min_count  = var.user_node_min_count
-      max_count  = var.user_node_max_count
-      vm_size    = var.user_node_vm_size
+      name       = var.user_node_pool_name
+      min_count  = var.user_node_pool_min_count
+      max_count  = var.user_node_pool_max_count
+      vm_size    = var.user_node_pool_vm_size
+      availability_zones = var.user_node_pool_availability_zones
     }
-    spot = {
+    spot = var.spot_node_pool_enabled ? {
       name       = "spot"
-      min_count  = var.spot_node_min_count
-      max_count  = var.spot_node_max_count
-      vm_size    = var.spot_node_vm_size
-      priority   = "Spot"
-    }
+      min_count  = var.spot_node_pool_min_count
+      max_count  = var.spot_node_pool_max_count
+      vm_size    = var.spot_node_pool_vm_size
+      priority   = var.spot_node_pool_priority
+      availability_zones = var.spot_node_pool_availability_zones
+    } : null
   }
   description = "Node pool configurations"
+}
+
+output "system_node_pool_id" {
+  value       = azurerm_kubernetes_cluster.main.default_node_pool[0].id
+}
+
+output "user_node_pool_id" {
+  value       = azurerm_kubernetes_cluster_node_pool.user.id
+}
+
+output "spot_node_pool_id" {
+  value       = var.spot_node_pool_enabled ? azurerm_kubernetes_cluster_node_pool.spot[0].id : null
+}
+
+output "managed_identity_client_id" {
+  value       = azurerm_kubernetes_cluster.main.identity[0].client_id
+  description = "Client ID of the AKS cluster's system-assigned managed identity"
+}
+
+output "managed_identity_object_id" {
+  value       = azurerm_kubernetes_cluster.main.identity[0].principal_id
+  description = "Object ID of the AKS cluster's system-assigned managed identity"
 }

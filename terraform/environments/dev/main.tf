@@ -23,15 +23,17 @@ provider "azurerm" {
 # ─────────────────────────────────────────────────────────────────
 
 locals {
-  environment  = "dev"
-  location     = "eastus"
-  name_prefix  = "aks-dev"
+  environment  = var.environment
+  location     = var.location
+  name_prefix  = var.name_prefix
 
-  common_tags = {
+  common_tags = merge(var.tags, {
     environment = local.environment
     managed_by  = "terraform"
     project     = "aks-production-blueprint"
-  }
+  })
+
+  dns_prefix = "${local.name_prefix}-dns"
 }
 
 # ─────────────────────────────────────────────────────────────────
@@ -62,9 +64,6 @@ module "networking" {
   name_prefix         = local.name_prefix
   location            = local.location
 
-  # Private endpoints subnet must exist before ACR + KV + AKS
-  # (they will reference this subnet ID)
-
   tags = local.common_tags
 }
 
@@ -75,9 +74,9 @@ module "networking" {
 module "keyvault" {
   source = "../../modules/keyvault"
 
+  location            = local.location
+  name_prefix         = "${local.name_prefix}-kv"
   resource_group_name = azurerm_resource_group.main.name
-
-  key_vault_name = "${local.name_prefix}-kv"
 
   private_endpoint_subnet_id = module.networking.private_endpoints_subnet_id
 
@@ -89,7 +88,7 @@ module "keyvault" {
 }
 
 # ─────────────────────────────────────────────────────────────────
-# ACR Module
+# Container Registry (inline for now; will be module per Prompt 5)
 # ─────────────────────────────────────────────────────────────────
 
 resource "azurerm_container_registry" "main" {
@@ -98,8 +97,8 @@ resource "azurerm_container_registry" "main" {
   location            = local.location
   sku                 = "Standard"
 
-  admin_enabled       = true  # Enable for dev; disable in prod
-  public_network_access_enabled = true  # Allow public in dev
+  admin_enabled       = true
+  public_network_access_enabled = true
 
   retention_policy {
     enabled = true
@@ -110,17 +109,49 @@ resource "azurerm_container_registry" "main" {
 }
 
 # ─────────────────────────────────────────────────────────────────
-# Workload Identity Module (references ACR + KV outputs)
+# AKS Cluster
+# ─────────────────────────────────────────────────────────────────
+
+module "aks" {
+  source = "../../modules/aks"
+
+  location                            = local.location
+  resource_group_name                 = azurerm_resource_group.main.name
+  name_prefix                         = local.name_prefix
+  dns_prefix                          = local.dns_prefix
+  kubernetes_version                  = var.aks_kubernetes_version
+  network_plugin                      = var.aks_network_plugin
+  network_policy                      = var.aks_network_policy
+  private_cluster_enabled             = var.aks_private_cluster_enabled
+  pod_cidr                            = var.pod_cidr
+  service_cidr                        = var.service_cidr
+  subnet_ids                          = module.networking.subnet_ids
+  default_node_pool_vm_size           = var.aks_default_node_pool_vm_size
+  default_node_pool_availability_zones = var.aks_default_node_pool_availability_zones
+  user_node_pool_vm_size              = var.aks_user_node_pool_vm_size
+  user_node_pool_availability_zones   = var.aks_user_node_pool_availability_zones
+  spot_node_pool_enabled              = var.aks_spot_node_pool_enabled
+  spot_node_pool_vm_size              = var.aks_spot_node_pool_vm_size
+  spot_node_pool_availability_zones   = var.aks_spot_node_pool_availability_zones
+  # Optional features
+  workload_identity_enabled = var.aks_workload_identity_enabled
+  oidc_issuer_enabled       = var.aks_oidc_issuer_enabled
+  enable_azure_policy       = var.aks_enable_azure_policy
+
+  tags = local.common_tags
+}
+
+# ─────────────────────────────────────────────────────────────────
+# Workload Identity Module (references AKS + ACR + KV)
 # ─────────────────────────────────────────────────────────────────
 
 module "acr_identity" {
   source = "../../modules/identity"
 
   resource_group_name = azurerm_resource_group.main.name
+  name_prefix         = local.name_prefix
 
-  name_prefix = local.name_prefix
-
-  aks_cluster_name       = "aks-dev-cluster"  # Update after AKS provisioning
+  aks_cluster_name       = module.aks.cluster_name
   aks_resource_group_name = azurerm_resource_group.main.name
 
   namespace            = "default"
@@ -166,4 +197,12 @@ output "acr_login_server" {
 
 output "managed_identity_client_id" {
   value = module.acr_identity.managed_identity_client_id
+}
+
+output "aks_cluster_name" {
+  value = module.aks.cluster_name
+}
+
+output "aks_cluster_id" {
+  value = module.aks.cluster_id
 }

@@ -1,0 +1,48 @@
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: aks-webapp
+  namespace: flux-system
+spec:
+  image: oclstagingacr.azurecr.io/aks-webapp
+  interval: 1m
+  secretRef:
+    name: acr-auth
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: aks-webapp
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: aks-webapp
+  policy:
+    semver:
+      range: '1.x.x'
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageUpdateAutomation
+metadata:
+  name: aks-webapp
+  namespace: flux-system
+spec:
+  interval: 1m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author_name: fluxcdbot
+      author_email: fluxcdbot@contoso.com
+      message_template: |
+        [ci skip] chore: update {{ .Images.Changed.Artifact.Repository }}:{{ .Images.Changed.Artifact.Tag }}
+    push:
+      branch: main
+  update:
+    path: ./clusters/staging/applications/overlays/staging
+    strategy: Setters

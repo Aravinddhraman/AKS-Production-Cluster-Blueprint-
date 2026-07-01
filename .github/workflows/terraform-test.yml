@@ -1,0 +1,74 @@
+name: Terraform Tests (Terratest)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  terratest:
+    runs-on: ubuntu-latest
+    environment: test
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup Terraform
+      uses: hashicorp/setup-terraform@v3
+      with:
+        terraform_version: "1.7.0"
+
+    - name: Setup Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: "1.22"
+
+    - name: Azure Login
+      uses: azure/login@v2
+      with:
+        creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+    - name: Setup test environment variables
+      run: |
+        echo "TF_VAR_subscription_id=${{ secrets.AZURE_SUBSCRIPTION_ID }}" >> $GITHUB_ENV
+        echo "TF_VAR_tenant_id=${{ secrets.AZURE_TENANT_ID }}" >> $GITHUB_ENV
+        # Add any other secrets needed for the dev environment
+
+    - name: Terraform Init (dev)
+      working-directory: terraform/environments/dev
+      run: terraform init
+
+    - name: Terraform Apply (dev)
+      working-directory: terraform/environments/dev
+      run: terraform apply -auto-approve
+      env:
+        TF_VAR_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+        TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+        # Pass any other required variables
+
+    - name: Run Terratest
+      working-directory: terraform/tests
+      run: go test -v -timeout 90m
+      env:
+        # Provide the kubeconfig from the Terraform output to the test
+        KUBECONFIG: $(pwd)/kubeconfig
+        # Optionally, you can pass Azure credentials if needed
+        AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+    - name: Capture test artifacts on failure
+      if: always()
+      working-directory: terraform/tests
+      run: |
+        # Save any logs or outputs
+        tar -czf artifacts.tar.gz *.log || true
+      continue-on-error: true
+
+    - name: Terraform Destroy (dev)
+      if: always()
+      working-directory: terraform/environments/dev
+      run: terraform destroy -auto-approve
+      env:
+        TF_VAR_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+        TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}

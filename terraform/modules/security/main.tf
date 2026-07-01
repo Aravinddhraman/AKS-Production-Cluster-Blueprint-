@@ -48,11 +48,24 @@ provider "helm" {
 # Azure Policy Assignments (built-in)
 # ─────────────────────────────────────────────────────────────────
 
+# Look up built-in policy definitions by display name
+data "azurerm_policy_definition" "no_privileged_containers" {
+  display_name = "Kubernetes cluster should not allow privileged containers"
+}
+
+data "azurerm_policy_definition" "no_latest_tag" {
+  display_name = "Kubernetes cluster should not use the latest container image tag"
+}
+
+data "azurerm_policy_definition" "require_resource_limits" {
+  display_name = "Kubernetes cluster should require resource limits"
+}
+
 # Prevent privileged containers
 resource "azurerm_policy_assignment" "no_privileged_containers" {
   name                 = "Deny-Privileged-Containers"
   scope                = data.azurerm_kubernetes_cluster.main.id
-  policy_definition_id  = "/providers/Microsoft.Authorization/policyDefinitions/...[TODO: replace with actual built-in definition ID]"
+  policy_definition_id = data.azurerm_policy_definition.no_privileged_containers.id
   description          = "Prevent privileged containers in AKS"
 }
 
@@ -60,7 +73,7 @@ resource "azurerm_policy_assignment" "no_privileged_containers" {
 resource "azurerm_policy_assignment" "no_latest_tag" {
   name                 = "Deny-Latest-Image-Tag"
   scope                = data.azurerm_kubernetes_cluster.main.id
-  policy_definition_id  = "/providers/Microsoft.Authorization/policyDefinitions/...[TODO: replace with actual built-in definition ID]"
+  policy_definition_id = data.azurerm_policy_definition.no_latest_tag.id
   description          = "Prevent use of :latest image tag"
 }
 
@@ -68,7 +81,7 @@ resource "azurerm_policy_assignment" "no_latest_tag" {
 resource "azurerm_policy_assignment" "require_resource_limits" {
   name                 = "Require-Resource-Limits"
   scope                = data.azurerm_kubernetes_cluster.main.id
-  policy_definition_id  = "/providers/Microsoft.Authorization/policyDefinitions/...[TODO: replace with actual built-in definition ID]"
+  policy_definition_id = data.azurerm_policy_definition.require_resource_limits.id
   description          = "Require CPU and memory limits on containers"
 }
 
