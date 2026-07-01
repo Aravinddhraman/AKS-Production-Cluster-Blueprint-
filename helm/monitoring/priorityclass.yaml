@@ -1,0 +1,24 @@
+---
+# PriorityClass definitions for the AKS platform
+#
+# system-critical: For control plane and platform components that must
+#                  never be preempted or evicted.
+# workload-default: For application workloads — preemptable by system-critical.
+
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: system-critical
+value: 1000000
+preemptionPolicy: PreemptLowerPriority
+globalDefault: false
+description: "Reserved for platform components (CNI, CoreDNS, monitoring). Never preempted."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: workload-default
+value: 100000
+preemptionPolicy: PreemptLowerPriority
+globalDefault: true
+description: "Default priority for application workloads. Preemptable by system-critical."

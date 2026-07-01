@@ -1,0 +1,22 @@
+apiVersion: v2
+name: monitoring
+description: Full observability stack (Prometheus, Grafana) for AKS
+type: application
+version: 1.0.0
+appVersion: "0.1.0"
+keywords:
+  - monitoring
+  - prometheus
+  - grafana
+  - observability
+home: https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack
+sources:
+  - https://github.com/prometheus-community/helm-charts
+maintainers:
+  - name: Platform Team
+    email: platform-team@example.com
+
+dependencies:
+  - name: kube-prometheus-stack
+    version: "55.5.0"
+    repository: https://prometheus-community.github.io/helm-charts

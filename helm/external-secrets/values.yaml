@@ -1,0 +1,91 @@
+# helm/external-secrets/values.yaml — External Secrets Operator
+
+installCRDs: true
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  fsGroup: 65532
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# External Secrets controller
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+# Webhook
+webhook:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 50m
+      memory: 64Mi
+
+certController:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 50m
+      memory: 64Mi
+
+# ─────────────────────────────────────────────────────────────────
+# Provider: Azure Key Vault (via Workload Identity)
+# ─────────────────────────────────────────────────────────────────
+
+serviceAccount:
+  annotations: {}
+
+# ESO will use Workload Identity — no secret needed
+# The service account in each namespace needs the federated credential
+
+# Example SecretStore for Key Vault
+# (Applied via Kustomize overlay or Helm values)
+secretStore:
+  - name: "vault-backend"
+    provider: "azurekv"
+    namespace: "default"
+    spec:
+      provider: "azurekv"
+      secrets:
+        - name: "client-id"
+          remoteRef:
+            key: "workload-identity-client-id"
+            property: "client-id"
+        - name: "client-secret"
+          remoteRef:
+            key: "workload-identity-client-secret"
+            property: "client-secret"
+      tenantId: "<tenant-id>"
+      vaultUrl: "https://<kv-name>.vault.azure.net/"
+
+# Example ExternalSecret
+# Requires Key Vault secret: "api-key"
+# externalSecret:
+#   name: "app-secrets"
+#   namespace: "default"
+#   refreshInterval: "1h"
+#   secretStoreRef:
+#     name: "vault-backend"
+#     kind: "ClusterSecretStore"
+#   target:
+#     name: "app-secrets"
+#     creationPolicy: "Owner"
+#   data:
+#     - secretKey: "api-key"
+#       remoteRef:
+#         key: "api-key"
+#         property: "value"

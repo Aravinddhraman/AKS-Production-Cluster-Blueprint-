@@ -1,0 +1,36 @@
+apiVersion: helm.toolkit.fluxcd.io/v2beta2
+kind: HelmRelease
+metadata:
+  name: cert-manager
+  namespace: cert-manager
+spec:
+  chart:
+    spec:
+      chart: cert-manager
+      version: "v1.16.0"
+      sourceRef:
+        kind: HelmRepository
+        name: cert-manager
+  interval: 5m0s
+  install:
+    createNamespace: true
+  upgrade:
+    installCRDs: true
+  values:
+    installCRDs: true
+    replicaCount: 1
+    podSecurityPolicy:
+      enabled: false
+    prometheus:
+      enabled: true
+      servicemonitor:
+        enabled: true
+    ingressShim:
+      defaultIssuerName: ""
+      defaultIssuerKind: ""
+    webhook:
+      timeoutSeconds: 10
+    cainjector:
+      caCertSecretName: ""
+    startupAPICheck:
+      enabled: true

@@ -1,0 +1,92 @@
+# helm/ingress/values.yaml — NGINX Ingress Controller values
+
+# Run as non-root for security
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 101
+  fsGroup: 101
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+controller:
+  replicaCount: 2
+
+  # Resources
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+  # Service
+  service:
+    type: LoadBalancer
+    annotations: {}
+    # For Azure: use internal load balancer if desired
+    # azure-load-balancer-internal: "true"
+
+  # Ingress class
+  ingressClassResource:
+    name: nginx
+    controllerValue: "k8s.io/ingress-nginx"
+    default: true
+
+  # Config
+  config:
+    # Rate limiting
+    limit-rps: 100
+    limit-connections: 20
+    # Proxy settings
+    proxy-buffers: "8 4k"
+    proxy-busy-buffers-size: "8k"
+    # SSL
+    ssl-redirect: "true"
+    # HSTS
+    hsts: "true"
+    hsts-max-age: "31536000"
+    hsts-include-subdomains: "true"
+
+  # Topology spread constraints (HA across AZs)
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/component: controller
+          app.kubernetes.io/instance: nginx-ingress
+
+  # Pod Disruption Budget is set in app-chart's PDB template
+
+  # Metrics
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: false  # Enable if using Prometheus Operator
+
+  # Admission webhooks
+  admissionWebhooks:
+    enabled: true
+    patch:
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 2000
+        fsGroup: 2000
+
+defaultBackend:
+  enabled: true
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 10m
+      memory: 20Mi
+    limits:
+      cpu: 50m
+      memory: 32Mi

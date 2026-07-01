@@ -1,0 +1,60 @@
+---
+# FluxCD Image Automation — ImageRepository + ImagePolicy
+#
+# When a new image tag is pushed to ACR, FluxCD's Image Reflector Controller
+# detects it, creates a Git commit with the updated tag, and the Kustomize
+# Controller deploys the new version — fully automated.
+#
+# Prerequisites:
+#   - FluxCD Image Reflector Controller installed (via gitops module or helm)
+#   - ACR pull secret (acr-auth) in the flux-system namespace
+
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageRepository
+metadata:
+  name: aks-webapp
+  namespace: flux-system
+spec:
+  image: aksprodacr.azurecr.io/aks-webapp
+  interval: 1m
+  secretRef:
+    name: acr-auth
+---
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImagePolicy
+metadata:
+  name: aks-webapp
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: aks-webapp
+  policy:
+    semver:
+      range: '1.x.x'
+---
+# ImageUpdateAutomation — auto-commits the new tag to the GitOps repo
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageUpdateAutomation
+metadata:
+  name: aks-webapp
+  namespace: flux-system
+spec:
+  interval: 1m
+  source_ref:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author_name: fluxcdbot
+      author_email: fluxcdbot@contoso.com
+      message_template: |
+        [ci skip] chore: update {{ .Images.Changed.Artifact.Repository}}:{{ .Images.Changed.Artifact.Tag }}
+    push:
+      branch: main
+  update:
+    path: ./clusters/production/applications/overlays/production
+    strategy: Setters

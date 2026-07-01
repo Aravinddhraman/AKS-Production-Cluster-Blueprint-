@@ -1,0 +1,24 @@
+{{- if .Values.vpa.enabled }}
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: {{ include "app-chart.fullname" . }}
+  labels:
+    {{- include "app-chart.labels" . | nindent 4 }}
+spec:
+  targetRef:
+    apiVersion: "apps/v1"
+    kind:       Deployment
+    name:       {{ include "app-chart.fullname" . }}
+  updatePolicy:
+    updateMode: {{ .Values.vpa.updateMode | default "Auto" }}
+  resourcePolicy:
+    containerPolicies:
+      - containerName: "{{ .Chart.Name }}"
+        minAllowed:
+          cpu: {{ .Values.vpa.minCPU | default "50m" }}
+          memory: {{ .Values.vpa.minMemory | default "64Mi" }}
+        maxAllowed:
+          cpu: {{ .Values.vpa.maxCPU | default "2" }}
+          memory: {{ .Values.vpa.maxMemory | default "2Gi" }}
+{{- end }}

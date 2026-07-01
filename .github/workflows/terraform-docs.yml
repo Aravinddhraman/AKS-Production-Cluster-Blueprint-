@@ -1,0 +1,60 @@
+# .github/workflows/terraform-docs.yml — Auto-generate module documentation
+#
+# Runs terraform-docs against each module and auto-commits any
+# documentation changes to the repository.
+
+name: Terraform Docs — Auto-generate
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "terraform/modules/**"
+      - ".github/workflows/terraform-docs.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "terraform/modules/**"
+      - ".github/workflows/terraform-docs.yml"
+  schedule:
+    - cron: '0 3 * * 1'  # Weekly on Monday at 3 AM UTC
+
+permissions:
+  contents: write  # Required for auto-committing docs
+
+jobs:
+  generate:
+    name: Generate Module Docs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install terraform-docs
+        run: |
+          curl -sSLo ./terraform-docs.tar.gz https://terraform-docs.io/dl/v0.18.0/terraform-docs-v0.18.0-linux-amd64.tar.gz
+          tar -xzf terraform-docs.tar.gz
+          chmod +x terraform-docs
+          sudo mv terraform-docs /usr/local/bin/
+
+      - name: Generate docs for all modules
+        run: |
+          for module in terraform/modules/*/; do
+            if [ -d "$module" ]; then
+              echo "Generating docs for: $module"
+              terraform-docs markdown table --output-file README.md "$module"
+            fi
+          done
+
+      - name: Generate root README module table
+        run: |
+          terraform-docs markdown table --output-file TERRAFORM_MODULES.md terraform/modules/
+
+      - name: Commit changes
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "docs: auto-update terraform documentation [skip ci]"
+          file_pattern: "terraform/modules/*/README.md TERRAFORM_MODULES.md"
+

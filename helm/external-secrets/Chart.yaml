@@ -1,0 +1,16 @@
+apiVersion: v2
+name: external-secrets
+description: External Secrets Operator for Azure Key Vault integration
+type: application
+version: 1.0.0
+appVersion: "0.10.2"
+keywords:
+  - external-secrets
+  - secrets
+  - keyvault
+home: https://github.com/external-secrets/external-secrets
+sources:
+  - https://github.com/external-secrets/external-secrets
+maintainers:
+  - name: Platform Team
+    email: platform-team@example.com

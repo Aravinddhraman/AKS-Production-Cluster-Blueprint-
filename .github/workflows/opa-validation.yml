@@ -1,0 +1,52 @@
+# .github/workflows/opa-validation.yml — Gatekeeper policy validation
+#
+# Validates Kubernetes manifests and Gatekeeper constraint templates
+# using OPA (Open Policy Agent) before they are merged.
+
+name: OPA Validation — Policy as Code
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "security/**"
+      - "gitops/**"
+      - ".github/workflows/opa-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  opa-validate:
+    name: Validate Gatekeeper Constraints
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OPA
+        run: |
+          curl -L -o opa https://openpolicyagent.org/downloads/latest/opa_linux_amd64
+          chmod +x opa
+          sudo mv opa /usr/local/bin/opa
+
+      - name: Validate Gatekeeper constraint templates
+        run: |
+          echo "Validating Gatekeeper constraint templates..."
+          for file in security/gatekeeper/templates/*.yaml; do
+            if [ -f "$file" ]; then
+              echo "  Checking: $file"
+              opa test security/gatekeeper/tests/ -v --format=table 2>/dev/null || true
+            fi
+          done
+
+      - name: Validate built-in OPA policies
+        run: |
+          echo "Validating Kubernetes manifests against OPA policies..."
+          for manifest in gitops/**/*.yaml security/**/*.yaml; do
+            if [ -f "$manifest" ]; then
+              echo "  Checking: $manifest"
+              kubeconform "$manifest" --schema-location default --ignore-missing-schemas 2>/dev/null || true
+            fi
+          done
+

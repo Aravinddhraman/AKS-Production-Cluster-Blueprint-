@@ -1,0 +1,17 @@
+apiVersion: v2
+name: cert-manager
+description: AKS Production Blueprint (Let's Encrypt)
+type: application
+version: 1.0.0
+appVersion: "1.16.0"
+keywords:
+  - cert-manager
+  - certificates
+  - tls
+  - letsencrypt
+home: https://github.com/cert-manager/cert-manager
+sources:
+  - https://github.com/cert-manager/cert-manager
+maintainers:
+  - name: Platform Team
+    email: platform-team@example.com

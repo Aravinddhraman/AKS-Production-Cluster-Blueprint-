@@ -1,0 +1,56 @@
+# .github/workflows/codeql.yml — IaC security scanning with CodeQL
+#
+# Analyzes Terraform code for security vulnerabilities and coding errors
+# using GitHub CodeQL. Runs on every push and PR.
+
+name: CodeQL — IaC Security
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - ".github/workflows/codeql.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - ".github/workflows/codeql.yml"
+  schedule:
+    - cron: '0 2 * * 1'  # Weekly on Monday at 2 AM UTC
+
+permissions:
+  contents: read
+  security-events: write  # Required for uploading SARIF results
+
+jobs:
+  analyze-terraform:
+    name: Analyze Terraform (CodeQL)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ["terraform"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install CodeQL CLI
+        uses: github/codeql-action/setup-codeql@v3
+        with:
+          languages: ${{ matrix.language }}
+          source-root: terraform/
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-and-quality
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"
+          upload: true
+

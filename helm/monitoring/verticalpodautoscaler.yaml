@@ -1,0 +1,29 @@
+---
+# Vertical Pod Autoscaler (VPA) template
+#
+# VPA continuously analyzes container resource usage and updates
+# requests/limits to optimal values. The "Auto" mode replaces pods
+# with updated resource specifications.
+#
+# This template is included in the golden-path app-chart.
+
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: {{ include "app-chart.fullname" . }}
+spec:
+  targetRef:
+    apiVersion: "apps/v1"
+    kind:       Deployment
+    name:       {{ include "app-chart.fullname" . }}
+  updatePolicy:
+    updateMode: "Auto"
+  resourcePolicy:
+    containerPolicies:
+      - containerName: "{{ .Chart.Name }}"
+        minAllowed:
+          cpu: "50m"
+          memory: "64Mi"
+        maxAllowed:
+          cpu: "2"
+          memory: "2Gi"

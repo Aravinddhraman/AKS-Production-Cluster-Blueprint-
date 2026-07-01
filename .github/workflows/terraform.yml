@@ -1,0 +1,85 @@
+# .github/workflows/terraform.yml — Terraform plan (PR) + apply (merge)
+
+name: Terraform — Plan & Apply
+
+on:
+  pull_request:
+    paths:
+      - "terraform/**"
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+
+permissions:
+  contents: read
+  id-token: write  # OIDC for Azure Workload Identity
+
+env:
+  ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  TF_VAR_terraform_sp_secret: ${{ secrets.TF_SP_SECRET }}
+
+jobs:
+  terraform:
+    name: Terraform ${{ github.ref == 'refs/heads/main' && 'Apply' || 'Plan' }}
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: terraform/environments/${{ matrix.environment }}
+
+    strategy:
+      matrix:
+        environment: [dev, staging, prod]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.0
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Terraform Init
+        run: terraform init \
+          -backend-config="resource_group_name=rg-terraform-state-${{ matrix.environment == 'prod' && 'eastus2' || 'eastus' }}" \
+          -backend-config="storage_account_name=stterraformstate" \
+          -backend-config="container_name=tfstate" \
+          -backend-config="key=${{ matrix.environment }}/terraform.tfstate"
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan $(date)
+        id: plan
+        run: |
+          terraform plan -no-color -input=false \
+            -var-file="terraform.tfvars" \
+            -out=tfplan
+        env:
+          TF_VAR_location: ${{ matrix.environment == 'prod' && 'eastus2' || 'eastus' }}
+
+      - name: Upload Plan Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ matrix.environment }}
+          path: terraform/environments/${{ matrix.environment }}/tfplan
+          retention-days: 7
+
+      - name: Terraform Apply (main branch only)
+        if: github.ref == 'refs/heads/main'
+        run: terraform apply -auto-approve tfplan

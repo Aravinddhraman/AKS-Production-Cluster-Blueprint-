@@ -1,0 +1,79 @@
+# helm/cert-manager/values.yaml — cert-manager with Let's Encrypt
+
+installCRDs: true
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  fsGroup: 10001
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+# cert-manager controller
+certManager:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+# ClusterIssuer for Let's Encrypt (staging — for testing)
+clusterIssuers:
+  - name: letsencrypt-staging
+    acme:
+      email: "admin@contoso.com"
+      server: "https://acme-staging-v02.api.letsencrypt.org/directory"
+      privateKeySecretRef:
+        name: letsencrypt-staging-key
+      solvers:
+        - http01:
+            ingress:
+              class: nginx
+
+  # ClusterIssuer for production Let's Encrypt
+  - name: letsencrypt-prod
+    acme:
+      email: "admin@contoso.com"
+      server: "https://acme-v02.api.letsencrypt.org/directory"
+      privateKeySecretRef:
+        name: letsencrypt-prod-key
+      solvers:
+        - http01:
+            ingress:
+              class: nginx
+
+# Webhook (for certificate validation)
+webhook:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 50m
+      memory: 64Mi
+
+# CA injector
+cainjector:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 50m
+      memory: 64Mi
+
+startupapicheck:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      cpu: 50m
+      memory: 64Mi

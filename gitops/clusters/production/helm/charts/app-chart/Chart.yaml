@@ -1,0 +1,19 @@
+apiVersion: v2
+name: app-chart
+description: Reusable application chart for microservices
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - application
+  - deployment
+  - service
+  - autoscaling
+  - pod-disruption-budget
+  - keda
+home: https://github.com/your-org/aks-gitops-repo
+sources:
+  - https://github.com/your-org/aks-gitops-repo
+maintainers:
+  - name: Platform Team
+    email: platform-team@example.com

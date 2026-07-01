@@ -1,0 +1,42 @@
+# .github/workflows/tfsec.yml — Additional IaC security scanning with tfsec
+#
+# Complements Checkov by scanning Terraform code with tfsec's security rules.
+# Both tools iterate over the same code but catch different vulnerabilities.
+
+name: tfsec — Terraform Security Scanner
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - ".github/workflows/tfsec.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - ".github/workflows/tfsec.yml"
+  schedule:
+    - cron: '0 2 * * 1'  # Weekly on Monday at 2 AM UTC
+
+permissions:
+  contents: read
+  security-events: write  # Required for SARIF upload
+
+jobs:
+  tfsec:
+    name: tfsec Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run tfsec
+        uses: aquasecurity/tfsec-action@v1
+        with:
+          working_directory: terraform/
+          soft_fail: true  # Warn only; fail on main after review
+
+          # Print results in SARIF for GitHub Security tab
+          format: sarif
+
