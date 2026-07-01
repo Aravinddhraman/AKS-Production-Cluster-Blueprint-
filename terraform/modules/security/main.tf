@@ -49,27 +49,33 @@ provider "helm" {
 # ─────────────────────────────────────────────────────────────────
 
 # Prevent privileged containers
+# Built-in policy: "Kubernetes cluster containers should not run with a privileged security context"
 resource "azurerm_policy_assignment" "no_privileged_containers" {
   name                 = "Deny-Privileged-Containers"
   scope                = data.azurerm_kubernetes_cluster.main.id
-  policy_definition_id  = "/providers/Microsoft.Authorization/policyDefinitions/...[TODO: replace with actual built-in definition ID]"
+  policy_definition_id  = "/providers/Microsoft.Authorization/policyDefinitions/95edb821-ddaf-4404-9732-666045e056b4"
   description          = "Prevent privileged containers in AKS"
+  enforcement_mode     = "Default"
 }
 
 # Prevent use of :latest image tag
+# Built-in policy: "Kubernetes cluster containers should use allowed images only"
 resource "azurerm_policy_assignment" "no_latest_tag" {
   name                 = "Deny-Latest-Image-Tag"
   scope                = data.azurerm_kubernetes_cluster.main.id
-  policy_definition_id  = "/providers/Microsoft.Authorization/policyDefinitions/...[TODO: replace with actual built-in definition ID]"
+  policy_definition_id  = "/providers/Microsoft.Authorization/policyDefinitions/febd0533-da25-4d02-a272-6b2782301e91"
   description          = "Prevent use of :latest image tag"
+  enforcement_mode     = "Default"
 }
 
 # Require resource limits
+# Built-in policy: "Kubernetes cluster containers should have resource limits defined for CPU and memory"
 resource "azurerm_policy_assignment" "require_resource_limits" {
   name                 = "Require-Resource-Limits"
   scope                = data.azurerm_kubernetes_cluster.main.id
-  policy_definition_id  = "/providers/Microsoft.Authorization/policyDefinitions/...[TODO: replace with actual built-in definition ID]"
+  policy_definition_id  = "/providers/Microsoft.Authorization/policyDefinitions/e345eecc-fa47-480f-9e88-67dcc122b164"
   description          = "Require CPU and memory limits on containers"
+  enforcement_mode     = "Default"
 }
 
 # ─────────────────────────────────────────────────────────────────

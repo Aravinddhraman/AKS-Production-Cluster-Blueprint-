@@ -1,0 +1,75 @@
+apiVersion: helm.toolkit.fluxcd.io/v2beta2
+kind: HelmRelease
+metadata:
+  name: kube-prometheus-stack
+  namespace: monitoring
+spec:
+  chart:
+    spec:
+      chart: kube-prometheus-stack
+      version: "55.5.0"
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+  interval: 5m0s
+  install:
+    createNamespace: true
+  values:
+    prometheus:
+      prometheusSpec:
+        replicas: 1
+        retention: "30d"
+        retentionSize: "50GB"
+        scrapeInterval: "30s"
+        evaluationInterval: "30s"
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              accessModes: ["ReadWriteOnce"]
+              resources:
+                requests:
+                  storage: "50Gi"
+        podMonitorSelectorNilUsesHelmValues: false
+        probeSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
+        serviceMonitorSelectorNilUsesHelmValues: false
+
+    grafana:
+      enabled: true
+      adminPassword: "change-me-in-production"
+      defaultDashboardsEnabled: true
+      defaultDashboardsTimezone: "UTC"
+      persistence:
+        enabled: true
+        size: "10Gi"
+        storageClassName: "default"
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          access: proxy
+          url: http://prometheus-operated:9090
+          isDefault: true
+          editable: true
+
+    alertmanager:
+      alertmanagerSpec:
+        replicas: 1
+        storage:
+          volumeClaimTemplate:
+            spec:
+              accessModes: ["ReadWriteOnce"]
+              resources:
+                requests:
+                  storage: "10Gi"
+
+    nodeExporter:
+      enabled: true
+      hostNetwork: true
+      rbac:
+        create: true
+      hostProcRoot: "/host/proc"
+      hostSysRoot: "/host/sys"
+      hostDevRoot: "/host/dev"
+
+    kubeStateMetrics:
+      enabled: true

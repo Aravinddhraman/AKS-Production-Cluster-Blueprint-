@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-values
+  namespace: app
+data:
+  values.yaml: |
+    # Staging-specific configuration (reduced resources for cost optimization)
+    replicaCount: 2
+    image:
+      repository: your-acr.azurecr.io/aks-webapp
+      tag: latest
+      pullPolicy: IfNotPresent
+    service:
+      type: ClusterIP
+      ports:
+        - name: http
+          port: 80
+          targetPort: 8080
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: 250m
+        memory: 128Mi
+    autoscaling:
+      enabled: true
+      minReplicas: 1
+      maxReplicas: 3
+      metrics:
+        - type: Resource
+          resource:
+            name: cpu
+            target:
+              type: Utilization
+              averageUtilization: 80
+    podDisruptionBudget:
+      enabled: false
+    topologySpreadConstraints: []
+    environment: staging
+    logLevel: debug
+    extraEnv:
+      - name: DEBUG
+        value: "true"
+      - name: ENVIRONMENT
+        value: staging

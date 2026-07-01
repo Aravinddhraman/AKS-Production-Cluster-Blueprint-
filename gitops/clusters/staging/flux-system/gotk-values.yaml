@@ -1,0 +1,72 @@
+# FluxCD configuration for AKS Production Cluster
+# This file is referenced by the gitops Terraform module
+
+global:
+  env: production
+
+prometheus:
+  enabled: true
+
+rpsc: {}
+rs:
+
+image:
+  repository: fluxcd/flux
+  tag: "2.2.0"
+
+# Helm Controller
+helm-controller:
+  replicas: 1
+
+# Source Controller
+source-controller:
+  replicas: 1
+
+# Notification Controller
+notification-controller:
+  replicas: 1
+
+# Kustomize Controller
+kustomize-controller:
+  replicas: 1
+
+# Auto-prune and sync timeouts
+syncTimeout: 5m
+registry:
+  timeout: 5m
+
+# RBAC (use existing service account or create new)
+serviceAccount:
+  create: true
+  name: flux-system
+
+# Prometheus metrics
+prometheus:
+  serviceMonitor:
+    enabled: true
+    interval: 1m
+
+# Manifests secret (optional, if using encrypted secrets)
+# secret: flux-system
+
+# ClusterRoles and ClusterRoleBindings
+rbac:
+  clusterRole:
+    create: true
+  clusterRoleBinding:
+    create: true
+
+# Logging
+logLevel: info
+logFormat: json
+
+# Admission (webhook)")
+admission:
+  enabled: false
+
+# Controllers
+controllers:
+  git: {}
+  helm: {}
+  notification: {}
+  kustomize: {}

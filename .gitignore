@@ -1,0 +1,106 @@
+# Terraform state files and lock files
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+.terraform/
+.terraformrc
+terraform.tfvars.json
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Terraform plan files
+*.tfplan
+*.tfplan.json
+
+# Environment variable files
+.env
+.env.local
+.env.*.local
+.env.development.local
+*.pem
+*.key
+*.pub
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*.iml
+.DS_Store
+.project
+.classpath
+*.sublime-project
+*.sublime-workspace
+.vscode-insiders/
+*.code-workspace
+*.iws
+
+# Build artifacts
+dist/
+build/
+out/
+target/
+node_modules/
+vendor/
+.gradle/
+.m2/
+
+# Secrets and sensitive files
+secrets/
+.secrets
+*.pem
+*.key
+secret*.txt
+credentials.json
+kubeconfig*
+kube_config*
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+
+# OS files
+Thumbs.db
+Desktop.ini
+.AppleDouble
+.LSOverride
+
+# Temporary files
+*.tmp
+*.temp
+*~
+.swp
+.swo
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+
+# Azure CLI
+.azure/
+azure-cli-output/
+
+# Kubernetes manifests with secrets
+*-secret*.yaml
+*-secret*.yml
+
+# Local testing
+local/
+test-output/
+
+# Generated files that shouldn't be committed
+generated/
+*.generated.tf

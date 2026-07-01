@@ -40,7 +40,7 @@ resource "azurerm_kubernetes_cluster" "main" {
     vm_size             = var.system_node_vm_size
     vnet_subnet_id      = var.system_subnet_id
     pod_subnet_id       = var.workload_subnet_id
-    # availability_zones = var.system_node_availability_zones
+    availability_zones = var.system_node_availability_zones
     enable_host_encryption = true
     enable_node_public_ip  = false
     os_sku                = "Ubuntu"
@@ -114,7 +114,7 @@ resource "azurerm_kubernetes_cluster_node_pool" "user" {
   kubernetes_cluster_id = azurerm_kubernetes_cluster.main.id
   vm_size               = var.user_node_vm_size
   vnet_subnet_id        = var.workload_subnet_id
-  # availability_zones   = var.user_node_availability_zones
+  availability_zones   = var.user_node_availability_zones
   mode                  = "User"
 
   os_sku               = "Ubuntu"
@@ -141,7 +141,7 @@ resource "azurerm_kubernetes_cluster_node_pool" "spot" {
   kubernetes_cluster_id = azurerm_kubernetes_cluster.main.id
   vm_size               = var.spot_node_vm_size
   vnet_subnet_id        = var.workload_subnet_id
-  # availability_zones   = var.spot_node_availability_zones
+  availability_zones   = var.spot_node_availability_zones
   mode                  = "User"
 
   os_sku               = "Ubuntu"
@@ -227,6 +227,12 @@ variable "system_node_vm_size" {
   default     = "Standard_D4s_v5"
 }
 
+variable "system_node_availability_zones" {
+  type        = list(string)
+  description = "Availability zones for system node pool"
+  default     = ["1", "2", "3"]
+}
+
 variable "user_node_min_count" {
   type        = number
   description = "Minimum user node count"
@@ -245,6 +251,12 @@ variable "user_node_vm_size" {
   default     = "Standard_D4s_v5"
 }
 
+variable "user_node_availability_zones" {
+  type        = list(string)
+  description = "Availability zones for user node pool"
+  default     = ["1", "2", "3"]
+}
+
 variable "spot_node_min_count" {
   type        = number
   description = "Minimum spot node count"
@@ -261,6 +273,12 @@ variable "spot_node_vm_size" {
   type        = string
   description = "Spot node VM size"
   default     = "Standard_D4s_v5"
+}
+
+variable "spot_node_availability_zones" {
+  type        = list(string)
+  description = "Availability zones for spot node pool"
+  default     = ["1", "2", "3"]
 }
 
 variable "dns_service_ip" {

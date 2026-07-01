@@ -181,11 +181,13 @@ az keyvault secret set \
   --output none
 
 # Create Service Principal for Terraform
+# NOTE: SP credentials expire after 1 year. Set calendar reminder to rotate before expiry.
+# See runbook: docs/runbooks/rotate-bootstrap-sp-credentials.md
 log_info "Creating Service Principal for Terraform..."
 SP_JSON=$(az ad sp create-for-rbac \
   --name "http://terraform-$RESOURCE_GROUP" \
   --skip-assignment \
-  --years 2 \
+  --years 1 \
   --output json)
 
 SP_APP_ID=$(echo "$SP_JSON" | jq -r '.appId')

@@ -92,16 +92,20 @@ module "keyvault" {
 # ACR Module
 # ─────────────────────────────────────────────────────────────────
 
-resource "azurerm_container_registry" "main" {
-  name                = "${local.name_prefix}acr"
+module "container_registry" {
+  source = "../../modules/acr"
+
   resource_group_name = azurerm_resource_group.main.name
   location            = local.location
-  sku                 = "Standard"
+  name_prefix         = local.name_prefix
 
+  sku                 = "Standard"
   admin_enabled       = true  # Enable for dev; disable in prod
   public_network_access_enabled = true  # Allow public in dev
 
-  retention_policy {
+  private_endpoint_subnet_id = module.networking.private_endpoints_subnet_id
+
+  retention_policy = {
     enabled = true
     days    = 7
   }
@@ -126,7 +130,7 @@ module "acr_identity" {
   namespace            = "default"
   service_account_name = "workload-sa"
 
-  acr_resource_id = azurerm_container_registry.main.id
+  acr_resource_id = module.container_registry.id
   key_vault_id    = module.keyvault.key_vault_id
 
   tags = local.common_tags
@@ -161,7 +165,11 @@ output "key_vault_uri" {
 }
 
 output "acr_login_server" {
-  value = azurerm_container_registry.main.login_server
+  value = module.container_registry.login_server
+}
+
+output "acr_id" {
+  value = module.container_registry.id
 }
 
 output "managed_identity_client_id" {

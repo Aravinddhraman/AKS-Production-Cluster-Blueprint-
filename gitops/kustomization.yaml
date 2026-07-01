@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Root kustomization for AKS Production Blueprint GitOps
+# References both production and staging cluster configurations
+
+resources:
+  - clusters/production
+  - clusters/staging
