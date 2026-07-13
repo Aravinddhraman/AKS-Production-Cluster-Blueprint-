@@ -20,7 +20,7 @@ on:
     - cron: '0 3 * * 1'  # Weekly on Monday at 3 AM UTC
 
 permissions:
-  contents: write  # Required for auto-committing docs
+  contents: write
 
 jobs:
   generate:
@@ -28,25 +28,38 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.2.0
         with:
           fetch-depth: 0
 
       - name: Install terraform-docs
         run: |
-          curl -sSLo ./terraform-docs.tar.gz https://terraform-docs.io/dl/v0.18.0/terraform-docs-v0.18.0-linux-amd64.tar.gz
+          curl -sSLo ./terraform-docs.tar.gz https://terraform-docs.io/dl/latest/terraform-docs-linux-amd64.tar.gz
           tar -xzf terraform-docs.tar.gz
           chmod +x terraform-docs
           sudo mv terraform-docs /usr/local/bin/
+          terraform-docs --version
 
       - name: Generate docs for all modules
         run: |
+          set -euo pipefail
+          errors=()
           for module in terraform/modules/*/; do
             if [ -d "$module" ]; then
-              echo "Generating docs for: $module"
-              terraform-docs markdown table --output-file README.md "$module"
+              module_name=$(basename "$module")
+              echo "Generating docs for: $module_name"
+              if ! terraform-docs markdown table --output-file README.md "$module" 2>&1; then
+                echo "❌ Failed to generate docs for: $module_name"
+                errors+=("$module_name")
+              else
+                echo "✅ Generated docs for: $module_name"
+              fi
             fi
           done
+          if [ ${#errors[@]} -gt 0 ]; then
+            echo "Failed modules: ${errors[*]}"
+            exit 1
+          fi
 
       - name: Generate root README module table
         run: |
@@ -57,4 +70,3 @@ jobs:
         with:
           commit_message: "docs: auto-update terraform documentation [skip ci]"
           file_pattern: "terraform/modules/*/README.md TERRAFORM_MODULES.md"
-
