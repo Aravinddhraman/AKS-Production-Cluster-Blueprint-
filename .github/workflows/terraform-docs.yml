@@ -32,13 +32,25 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install terraform-docs
+      - name: Install terraform-docs binary
         run: |
-          set -euo pipefail
-          echo "Installing terraform-docs..."
-          curl -sSfL https://raw.githubusercontent.com/terraform-docs/terraform-docs/main/scripts/get-terraform-docs.sh | bash -s -- -p linux-amd64
-          echo "terraform-docs installed:"
+          set -x
+          echo "Resolving latest terraform-docs version..."
+          LATEST_URL=$(curl -sL -o /dev/null -w "%{redirect_url}" \
+            https://github.com/terraform-docs/terraform-docs/releases/latest)
+          echo "Redirect URL: $LATEST_URL"
+          VERSION=$(echo "$LATEST_URL" | grep -oP 'download/v\K[0-9.]+')
+          echo "Latest version: v$VERSION"
+          DOWNLOAD_URL="https://github.com/terraform-docs/terraform-docs/releases/download/v${VERSION}/terraform-docs-linux-amd64.tar.gz"
+          echo "Downloading from: $DOWNLOAD_URL"
+          wget -q --show-progress -O /tmp/terraform-docs.tar.gz "$DOWNLOAD_URL"
+          echo "File size: $(wc -c < /tmp/terraform-docs.tar.gz) bytes"
+          tar -tzf /tmp/terraform-docs.tar.gz | head -5
+          tar -xzf /tmp/terraform-docs.tar.gz -C /tmp
+          chmod +x /tmp/terraform-docs
+          cp /tmp/terraform-docs /usr/local/bin/terraform-docs
           terraform-docs --version
+          echo "✅ terraform-docs installed: $(terraform-docs --version)"
 
       - name: Generate docs for all modules
         run: |
@@ -60,6 +72,7 @@ jobs:
             echo "Failed modules: ${errors[*]}"
             exit 1
           fi
+          echo "✅ All modules processed successfully"
 
       - name: Generate root README module table
         run: |
