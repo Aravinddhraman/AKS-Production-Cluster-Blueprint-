@@ -34,25 +34,23 @@ jobs:
 
       - name: Install terraform-docs binary
         run: |
-          set -x
-          echo "Resolving latest terraform-docs version..."
-          LATEST_URL=$(curl -sL -o /dev/null -w "%{redirect_url}" \
-            https://github.com/terraform-docs/terraform-docs/releases/latest)
-          echo "Redirect URL: $LATEST_URL"
-          VERSION=$(echo "$LATEST_URL" | grep -oP 'download/v\K[0-9.]+')
-          echo "Latest version: v$VERSION"
-          DOWNLOAD_URL="https://github.com/terraform-docs/terraform-docs/releases/download/v${VERSION}/terraform-docs-linux-amd64.tar.gz"
-          echo "Downloading from: $DOWNLOAD_URL"
-          wget -q --show-progress -O /tmp/terraform-docs.tar.gz "$DOWNLOAD_URL"
-          echo "File size: $(wc -c < /tmp/terraform-docs.tar.gz) bytes"
-          tar -tzf /tmp/terraform-docs.tar.gz | head -5
-          tar -xzf /tmp/terraform-docs.tar.gz -C /tmp
-          chmod +x /tmp/terraform-docs
-          cp /tmp/terraform-docs /usr/local/bin/terraform-docs
+          set -euo pipefail
+          BIN_DIR="$HOME/.local/bin"
+          mkdir -p "$BIN_DIR"
+          echo "Installing terraform-docs to $BIN_DIR..."
+          curl -sSfL --retry 3 --retry-delay 2 \
+            "https://github.com/terraform-docs/terraform-docs/releases/latest/download/terraform-docs-linux-amd64.tar.gz" \
+            -o /tmp/terraform-docs.tar.gz
+          echo "Downloaded $(wc -c < /tmp/terraform-docs.tar.gz) bytes"
+          tar -xzf /tmp/terraform-docs.tar.gz -C "$BIN_DIR"
+          chmod +x "$BIN_DIR/terraform-docs"
+          export PATH="$BIN_DIR:$PATH"
           terraform-docs --version
           echo "✅ terraform-docs installed: $(terraform-docs --version)"
 
       - name: Generate docs for all modules
+        env:
+          PATH: $HOME/.local/bin:$PATH
         run: |
           set -euo pipefail
           errors=()
@@ -75,6 +73,8 @@ jobs:
           echo "✅ All modules processed successfully"
 
       - name: Generate root README module table
+        env:
+          PATH: $HOME/.local/bin:$PATH
         run: |
           set -euo pipefail
           terraform-docs markdown table --output-file TERRAFORM_MODULES.md terraform/modules/
