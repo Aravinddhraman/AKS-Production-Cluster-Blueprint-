@@ -34,10 +34,10 @@ jobs:
 
       - name: Install terraform-docs
         run: |
-          curl -sSLo ./terraform-docs.tar.gz https://github.com/terraform-docs/terraform-docs/releases/latest/download/terraform-docs-linux-amd64.tar.gz
-          tar -xzf terraform-docs.tar.gz
-          chmod +x terraform-docs
-          sudo mv terraform-docs /usr/local/bin/
+          set -euo pipefail
+          echo "Installing terraform-docs..."
+          curl -sSfL https://raw.githubusercontent.com/terraform-docs/terraform-docs/main/scripts/get-terraform-docs.sh | bash -s -- -p linux-amd64
+          echo "terraform-docs installed:"
           terraform-docs --version
 
       - name: Generate docs for all modules
@@ -63,6 +63,7 @@ jobs:
 
       - name: Generate root README module table
         run: |
+          set -euo pipefail
           terraform-docs markdown table --output-file TERRAFORM_MODULES.md terraform/modules/
 
       - name: Commit changes
